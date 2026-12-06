@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitki Dedektifi</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+html{scroll-behavior:smooth}
+body{background:#13241b;background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px);background-size:14px 14px;color:#e2e5d3;font-family:Georgia,'Hiragino Mincho ProN','Yu Mincho',serif}
+.h,.btn,.inp,.stamp{font-family:'Special Elite','Courier New','Hiragino Kaku Gothic ProN',monospace}
+.paper{position:relative;background:#e2e5d3;color:#23261c;border:1px solid #a9b08f;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+.paper::before{content:'';position:absolute;top:-10px;left:50%;width:68px;height:18px;margin-left:-34px;background:rgba(205,180,110,.7);transform:rotate(-2deg)}
+.btn{background:#d9a441;color:#1a1308;border:2px solid #1a1308;box-shadow:3px 3px 0 #1a1308;padding:.55rem 1.1rem;transition:.15s;cursor:pointer}
+.btn:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 #1a1308}
+.btn:active:not(:disabled){transform:translate(2px,2px);box-shadow:1px 1px 0 #1a1308}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.alt{background:#e2e5d3}
+.btn:focus-visible,.inp:focus-visible,.hot:focus-visible,.lg:focus-visible,.lnk:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.inp{width:100%;background:#f3f4ea;color:#23261c;border:2px solid #23261c;padding:.6rem .8rem}
+.lg{padding:.25rem .65rem;font-size:.8rem}.lg.on{background:#d9a441;color:#1a1308}
+.lnk:disabled{opacity:.5;cursor:not-allowed}
+.stamp{display:inline-block;border:3px solid #9b2c2c;color:#9b2c2c;padding:.1rem .7rem;transform:rotate(-5deg);font-size:1.5rem}
+.stamp.win{color:#2f6b3a;border-color:#2f6b3a}.stamp.skp{color:#666;border-color:#666}
+.scene{position:relative;border:6px solid #e2e5d3;box-shadow:6px 6px 0 rgba(0,0,0,.45);overflow:hidden;background:#000}
+.hot{position:absolute;z-index:2;font-size:1.9rem;line-height:1;background:none;border:0;cursor:pointer;filter:drop-shadow(0 2px 2px #000);transition:transform .2s}
+.hot:hover{transform:scale(1.4) rotate(8deg)}
+.veil{position:absolute;inset:0;z-index:4;background:rgba(8,14,10,.86);display:grid;place-items:center;transition:opacity .9s}
+.veil.off{opacity:0;pointer-events:none}
+.scene::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;background:radial-gradient(circle 170px at var(--x,50%) var(--y,50%),transparent 0,rgba(0,0,0,.55) 100%)}
+.tk{display:inline-block;white-space:nowrap;animation:mq 50s linear infinite}@keyframes mq{to{transform:translateX(-50%)}}
+.tab{padding:.4rem .9rem;border:2px solid #23261c;margin:0 -2px 6px 0;cursor:pointer}.tab.on{background:#23261c;color:#e2e5d3}
+.scope{position:relative;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#0b0f0c;border:7px solid #2b2b2b;box-shadow:inset 0 0 28px #000,0 0 0 2px #8a8a8a}
+.scope img{width:100%;height:100%;object-fit:cover}
+.scope::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(#fff3,#fff3) center/1px 100% no-repeat,linear-gradient(#fff3,#fff3) center/100% 1px no-repeat}
+.ph{position:absolute;inset:0;place-items:center;text-align:center;padding:.5rem;font:.7rem monospace;color:#9fb5a5;word-break:break-all}
+.polaroid{position:relative;background:#e2e5d3;padding:10px 10px 8px;transform:rotate(-3deg);box-shadow:6px 6px 0 rgba(0,0,0,.45);color:#23261c}
+.lens{position:absolute;right:-.5rem;bottom:2rem;font-size:5rem;transform:rotate(-12deg);filter:drop-shadow(4px 4px 0 rgba(0,0,0,.4))}
+@keyframes fade{from{opacity:0}to{opacity:1}}.fade{animation:fade .5s both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}.up{animation:up .45s both}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body class="min-h-screen">
+<header id="hud" class="sticky top-0 z-30 bg-[#0d1913] border-b-2 border-amber-600"></header>
+<main id="app" class="max-w-6xl mx-auto px-4 py-8"></main>
+
+<script>
+/* ============ AYARLAR ============ */
+const IMG_DIR='';   // Mikroskop görsellerinin klasörü. index.html ile aynı konumdaysa boş bırak.
+
+/* ============ BURAYA KENDİ BİTKİLERİNİ EKLE ============
+ P(emoji, 'dosya_soneki', 'Ad TR|Name EN|名前 JA', 'özellik TR|trait EN|特徴 JA; sonraki özellik ...')
+ '3.png' yazarsan görsel input_file_3.png, '5.jpeg' yazarsan input_file_5.jpeg olur. En az 5 bitki gerekir.
+ Özellikler örnektir; kendi ipuçlarınla değiştir. */
+const P=(e,i,n,t)=>({e,i,n:n.split('|'),t:t.split(';').map(x=>x.trim().split('|'))});
+const PL=[
+P('🌳','0.png','İncir|Fig|イチジク','3-5 loblu yaprak|Leaf with 3–5 lobes|3〜5裂した葉;Kesilince süt gibi özsu|Milky sap when cut|切ると白い乳液;Pürüzlü yaprak yüzü|Rough leaf surface|ざらざらした葉'),
+P('🌸','1.png','Itır|Rose geranium|ローズゼラニウム','Yumuşak tüylü yaprak|Soft, hairy leaves|柔らかく毛のある葉;Gül kokulu|Rose-like scent|バラに似た香り;Derin loblu yaprak|Deeply lobed leaf|深く切れ込んだ葉'),
+P('🌿','2.png','Adaçayı|Sage|セージ','Gri-yeşil buruşuk yaprak|Grey-green wrinkled leaf|灰緑色でしわのある葉;Kare gövde|Square stem|四角い茎;Keskin aromatik koku|Sharp aromatic scent|強い芳香'),
+P('🪻','3.png','Lavanta|Lavender|ラベンダー','Mor başak çiçek|Purple flower spike|紫の穂状花;Dar gri-yeşil yaprak|Narrow grey-green leaf|灰緑の細い葉;Odunsu taban|Woody base|木質の根元'),
+P('🌱','4.png','Erik / Genç sürgün|Plum / Young shoot|スモモ／若い新芽','Kırmızımsı genç dal|Reddish young twig|赤みを帯びた若い枝;Tırtıklı oval yaprak|Toothed oval leaf|ギザギザの卵形の葉;İnce pürüzsüz kabuk|Thin smooth bark|薄く滑らかな樹皮'),
+P('🍀','5.jpeg','Menyanthes trifoliata|Bogbean (Menyanthes trifoliata)|ミツガシワ','Üçlü yaprak|Leaf split in three|三出複葉;Sulak alanda yaşar|Grows in wet marsh|湿地に生える;Kalın sürünen gövde|Thick creeping stem|太くはう茎'),
+P('🧵','6.jpeg','Ihlamur lifleri|Linden fibres|シナノキの繊維','Soluk krem lifler|Pale cream fibres|淡いクリーム色の繊維;Uzun ve esnek|Long and flexible|長くしなやか;İç kabuktan gelir|From the inner bark|内樹皮由来'),
+P('🥔','7.jpeg','Beyaz zerdeçal kökü|White turmeric root|ガジュツ（白ウコン）の根','Soluk beyaz-sarı kesit|Pale white-yellow cut|白黄色の断面;Sık kök sapı|Dense rhizome|締まった根茎;Hafif kafur kokusu|Faint camphor scent|かすかな樟脳臭'),
+P('🥕','8.jpeg','Dulavratotu kökü|Burdock root|ゴボウの根','Uzun kalın kök|Long thick root|長く太い根;Koyu kahve dış yüzey|Dark brown skin|濃い茶色の外皮;İçi beyazımsı|Whitish inside|内側は白っぽい'),
+P('🌾','9.jpeg','Tavşan memesi gövdesi|Sow thistle stem (tavşan memesi)|ノゲシ類の茎','İçi boş gövde|Hollow stem|中空の茎;Kesilince beyaz süt|White milk when cut|切ると白い乳液;Soluk yeşil renk|Pale green colour|淡い緑色'),
+P('🥬','10.jpeg','Kereviz yaprağı|Celery leaf|セロリの葉','Parlak yeşil yaprakçık|Glossy green leaflets|つやのある緑の小葉;Güçlü kendine özgü koku|Strong distinctive scent|独特の強い香り;Dişli loblu kenar|Lobed, toothed edge|切れ込みのある縁'),
+P('🌷','11.jpeg','Lale poleni|Tulip pollen|チューリップの花粉','İnce koyu toz|Fine dark powder|細かい暗色の粉;Çiçek içindeki keselerden|From sacs inside the bloom|花の中の葯から;Yapışkan doku|Sticky texture|粘つく質感'),
+P('🌺','12.jpeg','Zambak poleni|Lily pollen|ユリの花粉','Turuncu-kahve toz|Orange-brown powder|橙褐色の粉;Uzun belirgin organlar|Long prominent anthers|長く目立つ葯;Ele ve kumaşa leke yapar|Stains skin and cloth|皮膚や布に染みがつく'),
+];
+/* ============ BİTKİ ALANI SONU ============ */
+
+/* ---- Metinler: [TR, EN, JA] ---- */
+const T={
+brand:['Bitki Dedektifi','Botanical Detective','植物探偵'],
+bureau:['Botanik Soruşturma Bürosu','Bureau of Botanical Investigation','植物捜査局'],
+h1:['Her suçun arkasında bir yaprak kalır.','Every crime leaves a leaf behind.','すべての犯罪は一枚の葉を残す。'],
+intro:['Büronun yeni dedektifisin. Suçlunun olay yerine getirdiği bir bitki elindeki tek ipucu: adı ve birkaç özelliği. Gerçek mikroskobunda preparatı incele, sonra beş şüphelinin üzerinden alınan örneklerin mikroskop görüntüleriyle eşleştir.','You are the bureau’s new detective. The culprit left a plant at each scene, and its name and a few traits are your only leads. Study the real slide under your own microscope, then match it against microscope images taken from five suspects.','あなたは捜査局の新人探偵。犯人が現場に持ち込んだ植物の名前と少数の特徴だけが手がかりだ。自分の顕微鏡でプレパラートを観察し、5人の容疑者から採取した標本の顕微鏡画像と照合せよ。'],
+name:['Dedektif adın','Detective name','探偵名'],ph:['Adını yaz…','Type your name…','名前を入力…'],def:['Dedektif','Detective','探偵'],
+start:['Göreve başla','Start investigating','捜査開始'],
+gold:['altın','gold','ゴールド'],market:['Pazar','Market','マーケット'],
+lock:['Pazar yalnızca dava kapanınca açılır','The market opens only when a case is closed','マーケットは事件が終わると利用できる'],
+mag:['Büyüteç','Magnifier','虫眼鏡'],magd:['Bir davada fazladan 1 tutuklama hakkı verir. Tek kullanımlık.','Gives 1 extra arrest in a single case. One use.','1つの事件で逮捕の機会が1回増える。使い切り。'],
+hat:['Dedektif Şapkası','Detective Hat','探偵帽'],hatd:['Bir davayı pas geçmeni sağlar. Tek kullanımlık.','Lets you skip one case. One use.','1つの事件をスキップできる。使い切り。'],
+buy:['Satın al','Buy','購入'],own:['Envanterde','In inventory','所持中'],poor:['Yetersiz altın','Not enough gold','ゴールド不足'],
+case:['Dava','Case','事件'],go:['Olay yerini incele','Inspect the scene','現場を調べる'],
+find:['Görüntünün köşelerinden birinde bir bitki saklanıyor. Bul ve tıkla.','A plant is hidden in one corner of the image. Find it and click it.','画像の隅に植物が隠れている。見つけてクリックしよう。'],
+tag:['Kanıt etiketi','Evidence tag','証拠タグ'],pn:['Bitki','Plant','植物'],tr:['Bilinen özellikler','Known traits','判明した特徴'],
+tip:['Suçlu bu bitkiyi olay yerine getirdi. Preparatı mikroskobunda incele, aşağıdaki örneklerle karşılaştır.','The culprit brought this plant to the scene. Examine the slide under your microscope and compare it with the samples below.','犯人はこの植物を現場に持ち込んだ。顕微鏡でプレパラートを観察し、下の標本と比べよう。'],
+sus:['Şüphelileri getir','Bring in the suspects','容疑者を呼ぶ'],sl:['Şüpheliler','Suspects','容疑者'],smp:['Örnek','Sample','標本'],arr:['Tutukla','Arrest','逮捕'],
+second:['Büyüteç kullanıldı: bir tutuklama hakkın daha var.','Magnifier used: you have one more arrest.','虫眼鏡を使用：もう1回逮捕できる。'],
+skip:['Olayı pasla','Skip case','事件をスキップ'],
+win:['ÇÖZÜLDÜ','SOLVED','解決'],lose:['BAŞARISIZ','FAILED','失敗'],skp:['PAS GEÇİLDİ','SKIPPED','スキップ'],
+winx:['doğru kişiyi tutukladın.','you arrested the right person.','正しい人物を逮捕した。'],losex:['yanlış kişiyi tutukladın, gerçek suçlu kaçtı.','wrong person, the real culprit got away.','人違いだった。真犯人は逃げた。'],skpx:['dosya rafa kaldırıldı.','the file was shelved.','ファイルは保管庫へ。'],
+culp:['Suçlu','Culprit','犯人'],next:['Sonraki dava','Next case','次の事件'],home:['Ana sayfa','Home','ホーム'],
+wanted:['ARANIYOR','WANTED','指名手配'],caught:['YAKALANDI','CAUGHT','逮捕'],free:['KAÇTI','AT LARGE','逃走中'],sk:['Robot resim','Composite sketch','似顔絵'],
+st1:['dava','cases','事件'],st2:['bitki','plants','植物'],st3:['suç mahali','crime scenes','現場'],st4:['dil','languages','言語'],
+tb0:['Oynanış','How to play','遊び方'],tb2:['Mekânlar','Scenes','現場'],tb3:['Mikroskop','Microscope','顕微鏡'],cr:['Görülen suçlar','Crimes seen here','ここで起きる事件'],
+demoh:['Fener ışığıyla köşeleri tara ve saklı bitkiyi bul. Bu bir deneme sahnesi.','Sweep the corners with your torch and find the hidden plant. This is a practice scene.','ライトで隅を照らし、隠れた植物を探そう。これは練習用の現場。'],
+demof:['Buldun! Gerçek davalarda bitkinin adı ve özellikleri burada belirir.','Found it! In real cases the plant’s name and traits appear here.','発見！本番では植物の名前と特徴がここに表示される。'],
+rec:['Dosyam','My file','私の記録'],rk:['Rütbe','Rank','階級'],sv:['Çözülen dava','Cases solved','解決した事件'],ls:['Başarısız','Failed','失敗'],rate:['Başarı oranı','Success rate','成功率'],nxt:['Sonraki rütbe','Next rank','次の階級'],
+need:['En az 2 bitki tanımlanmalı (en iyisi 5).','Define at least 2 plants (5 is best).','植物を最低2つ登録してください（5つが最適）。']
+};
+const ST=[
+[['İncele','Olay yerindeki görüntünün köşesinde saklanan bitkiyi bul.'],['Karşılaştır','Adı ve özellikleriyle preparatı kendi mikroskobunda incele.'],['Tutukla','Beş şüphelinin örnekleriyle eşleştir: doğru +10, yanlış −10 altın.']],
+[['Inspect','Find the plant hidden in a corner of the scene.'],['Compare','Use its name and traits to study the real slide under your microscope.'],['Arrest','Match it to the five suspects’ samples: right +10, wrong −10 gold.']],
+[['調べる','現場画像の隅に隠れた植物を見つける。'],['比較する','名前と特徴を頼りに、本物のプレパラートを顕微鏡で観察する。'],['逮捕する','5人の容疑者の標本と照合：正解で+10、不正解で−10ゴールド。']]];
+const SC=[[['Sera','Serada'],['Greenhouse','in the greenhouse'],['温室','温室で']],
+[['Laboratuvar','Laboratuvarda'],['Laboratory','in the laboratory'],['研究室','研究室で']],
+[['Hastane','Hastanede'],['Hospital','at the hospital'],['病院','病院で']],
+[['Oda','Odada'],['Room','in the room'],['部屋','部屋で']],
+[['Otopark','Otoparkta'],['Parking lot','in the parking lot'],['駐車場','駐車場で']]];
+const AT=[
+['Nemli hava, buğulu camlar, ağır toprak kokusu. Sera sessiz, fazla sessiz.','Humid air, fogged glass, the heavy smell of soil. The greenhouse is quiet, too quiet.','湿った空気、曇ったガラス、濃い土の匂い。温室は静かすぎる。'],
+['Steril ışıklar vızıldıyor. Tezgâhta devrilmiş bir tüp rafı duruyor.','Sterile lights hum. A rack of test tubes lies toppled on the bench.','無菌灯が唸る。実験台の試験管立てが倒れている。'],
+['Koridorda gece vardiyası var. Antiseptik kokusunun içinde bir şey yerinde değil.','The corridor is on night shift. Under the smell of antiseptic, something is off.','廊下は夜勤の時間。消毒液の匂いの中、何かがおかしい。'],
+['Perdeler yarı kapalı, masa lambası hâlâ yanıyor. Kapı kilitli değildi.','Curtains half drawn, the desk lamp still on. The door was not locked.','カーテンは半開き、卓上ランプはまだ点いている。ドアに鍵はなかった。'],
+['Beton kolonlar, titreyen floresan ve tek başına kalmış bir araç.','Concrete pillars, a flickering tube light and one lone car.','コンクリートの柱、点滅する蛍光灯、ぽつんと残された一台の車。']];
+const CR=[
+['{loc} nadir bir numune ve bir araştırma defteri çalındı.','A rare specimen and a research notebook were stolen {loc}.','{loc}希少な標本と研究ノートが盗まれた。'],
+['{loc} bir cihaz kasten parçalandı; aylarca süren çalışma boşa gitti.','A device {loc} was deliberately wrecked; months of work are ruined.','{loc}装置が故意に壊され、数か月分の研究が台無しになった。'],
+['{loc} kayıtlar sahte verilerle değiştirildi.','Records {loc} were swapped for forged data.','{loc}記録が偽のデータにすり替えられた。'],
+['{loc} kilit zorlanıp içeri girilmiş; neyin çalındığını kimse bilmiyor.','The lock {loc} was forced; nobody knows what was taken.','{loc}鍵がこじ開けられたが、何が盗まれたのかは誰も知らない。'],
+['{loc} bir şantaj mektubu bırakılmış.','A blackmail letter was left {loc}.','{loc}脅迫状が残されていた。'],
+['{loc} su kaynağıyla oynanmış; birkaç kişi hastalanmış.','The water supply {loc} was tampered with; a few people fell ill.','{loc}水源に細工がされ、数人が体調を崩した。'],
+['{loc} önemli bir tanık ortadan kayboldu.','A key witness vanished {loc}.','{loc}重要な証人が姿を消した。']];
+const CT=[['Hırsızlık','Sabotaj','Sahtecilik','Zorla giriş','Şantaj','Zehirli su','Kayıp tanık'],['Theft','Sabotage','Forgery','Break-in','Blackmail','Tainted water','Missing witness'],['窃盗','妨害工作','偽造','不法侵入','脅迫','汚染された水','消えた証人']];
+const R=[['Bahçıvan','Stajyer','Müdür','Tedarikçi','Hemşire','Güvenlik','Komşu','Araştırmacı'],['Gardener','Intern','Manager','Supplier','Nurse','Guard','Neighbour','Researcher'],['庭師','インターン','責任者','納入業者','看護師','警備員','隣人','研究員']];
+const NM=['Aylin Kaya','Mert Demir','Elena Voss','Kenji Mori','Selin Aras','Tomas Reyes','Nora Hale','Deniz Acar','Yuki Sato','Victor Lang'];
+const CN=[[3,5],[85,5],[3,58],[85,56]];
+const IT=[{k:'mag',e:'🔍',p:20},{k:'hat',e:'🎩',p:30}];
+
+/* ---- Suç mahalli görselleri (SVG). Kendi görsellerini kullanmak istersen scene() fonksiyonunu değiştir. ---- */
+const SV=[
+"<rect width='400' height='250' fill='#cfe3d0'/><path d='M0 170V60L200 10L400 60V170M100 170V35M200 170V10M300 170V35M0 115H400' fill='none' stroke='#2f5a3a' stroke-width='3'/><rect y='170' width='400' height='80' fill='#6b5a3e'/><rect x='30' y='140' width='150' height='10' fill='#7a5a32'/><rect x='230' y='140' width='150' height='10' fill='#7a5a32'/><g fill='#3f7d4a'><circle cx='60' cy='124' r='16'/><circle cx='110' cy='120' r='20'/><circle cx='155' cy='126' r='14'/><circle cx='270' cy='122' r='18'/><circle cx='330' cy='118' r='22'/></g>",
+"<rect width='400' height='250' fill='#dfe6e8'/><rect x='30' y='30' width='120' height='70' fill='#bcd3dc' stroke='#7b8a91' stroke-width='4'/><rect y='170' width='400' height='80' fill='#8e9aa0'/><rect x='20' y='120' width='360' height='50' fill='#5b6770'/><path d='M70 120l10-34h10l10 34z' fill='#7cc4a0'/><path d='M130 120l8-24h8l8 24z' fill='#e0a458'/><path d='M180 120l6-40h6l6 40z' fill='#c46a6a'/><path d='M300 120v-46l24-14' stroke='#1d2327' stroke-width='9' fill='none'/><rect x='288' y='116' width='46' height='6' fill='#1d2327'/><circle cx='326' cy='64' r='8' fill='#1d2327'/>",
+"<rect width='400' height='250' fill='#e8efe9'/><rect y='170' width='400' height='80' fill='#b9c2bf'/><rect x='250' y='20' width='110' height='70' fill='#fff' stroke='#9aa' stroke-width='3'/><path d='M305 35v40M285 55h40' stroke='#b33' stroke-width='9'/><rect x='40' y='120' width='170' height='34' fill='#fff' stroke='#7b8a91' stroke-width='3'/><rect x='40' y='100' width='26' height='54' fill='#cfd8dc' stroke='#7b8a91' stroke-width='3'/><path d='M300 170V90M280 90h40' stroke='#556' stroke-width='4'/><rect x='288' y='96' width='24' height='34' fill='#bde' stroke='#556'/>",
+"<rect width='400' height='250' fill='#d9c7a8'/><rect y='170' width='400' height='80' fill='#7a5638'/><rect x='260' y='30' width='100' height='80' fill='#1c2b4a' stroke='#5a3d22' stroke-width='6'/><path d='M310 30v80M260 70h100' stroke='#5a3d22' stroke-width='4'/><rect x='30' y='120' width='140' height='50' fill='#8f3f3f'/><rect x='30' y='108' width='40' height='16' fill='#f2ede0'/><rect x='200' y='128' width='90' height='10' fill='#4a3320'/><path d='M210 138v32M280 138v32' stroke='#4a3320' stroke-width='6'/><circle cx='232' cy='112' r='12' fill='#f4d36b'/>",
+"<rect width='400' height='250' fill='#6f747a'/><rect y='170' width='400' height='80' fill='#4a4d52'/><rect x='40' width='30' height='180' fill='#8d9298'/><rect x='330' width='30' height='180' fill='#8d9298'/><rect x='150' y='10' width='100' height='8' fill='#f5f0a0'/><path d='M120 175l-20 50M280 175l20 50M200 175v50' stroke='#ddd' stroke-width='3'/><rect x='145' y='140' width='110' height='30' rx='6' fill='#a33'/><path d='M165 140l12-22h46l12 22z' fill='#933'/><circle cx='170' cy='172' r='9' fill='#111'/><circle cx='232' cy='172' r='9' fill='#111'/>"];
+const TAPE="<defs><pattern id='tp' width='20' height='14' patternUnits='userSpaceOnUse' patternTransform='skewX(-30)'><rect width='10' height='14' fill='#111'/></pattern></defs><rect y='222' width='400' height='14' fill='#e6b800'/><rect y='222' width='400' height='14' fill='url(#tp)'/><g transform='translate(250 205)'><path d='M0 0h22l-11-19z' fill='#e6b800' stroke='#111'/><text x='11' y='-3' font-size='10' font-weight='bold' text-anchor='middle'>1</text></g>";
+/* Her mekâna ek detaylar ve suç türüne göre yerde bulunan kanıt (KP) */
+const DT=[
+"<path d='M60 20l30 80M250 22l-26 78' stroke='#fff' stroke-opacity='.45' stroke-width='7'/><path d='M0 190H400M0 215H400' stroke='#54452e' stroke-width='2'/><path d='M20 62c10 10 10 20 0 30M380 56c-10 10-10 22 0 32' stroke='#2f7d3a' stroke-width='4' fill='none'/><path d='M138 140h28l-4-14h-20z' fill='#3b6ea5'/><path d='M166 132l14-8' stroke='#3b6ea5' stroke-width='3'/><g fill='#5fa268'><circle cx='98' cy='94' r='9'/><circle cx='340' cy='88' r='10'/></g><ellipse cx='330' cy='200' rx='28' ry='8' fill='none' stroke='#222' stroke-width='4'/>",
+"<rect x='170' y='36' width='100' height='5' fill='#6a757c'/><rect x='178' y='20' width='10' height='16' fill='#c46a6a'/><rect x='196' y='14' width='10' height='22' fill='#6aa6c4'/><rect x='214' y='22' width='10' height='14' fill='#7cc4a0'/><rect x='232' y='18' width='10' height='18' fill='#e0a458'/><circle cx='340' cy='40' r='16' fill='#fff' stroke='#333' stroke-width='3'/><path d='M340 40V30M340 40l8 4' stroke='#333' stroke-width='2'/><path d='M50 62l16-28l16 28z' fill='#e6b800' stroke='#222' stroke-width='2'/><path d='M0 195H400M100 170v80M200 170v80M300 170v80' stroke='#7b878d' stroke-width='2'/><g fill='#cde' stroke='#333'><rect x='240' y='98' width='6' height='22'/><rect x='252' y='98' width='6' height='22'/><rect x='264' y='102' width='6' height='18'/></g>",
+"<rect x='20' y='20' width='200' height='8' fill='#9aa7a2'/><path d='M30 28v62M70 28v62M110 28v62M150 28v62' stroke='#a9d3c8' stroke-width='16' opacity='.6'/><rect x='214' y='108' width='50' height='40' fill='#222' stroke='#666' stroke-width='3'/><path d='M220 130h10l4-12l6 22l5-10h14' stroke='#4be38a' stroke-width='2' fill='none'/><path d='M0 200H400' stroke='#e6b800' stroke-width='4' stroke-dasharray='14 8'/><rect x='372' y='70' width='16' height='28' fill='#fff' stroke='#9aa'/><circle cx='380' cy='60' r='6' fill='#cfd8dc'/>",
+"<rect x='20' y='20' width='110' height='70' fill='#5a3d22'/><path d='M20 48H130M20 72H130' stroke='#3a2615' stroke-width='3'/><rect x='28' y='28' width='8' height='20' fill='#9b2c2c'/><rect x='40' y='30' width='8' height='18' fill='#2f5a8a'/><rect x='52' y='26' width='8' height='22' fill='#d9a441'/><rect x='70' y='52' width='10' height='20' fill='#3f7d4a'/><rect x='84' y='54' width='8' height='18' fill='#8a5a9b'/><rect x='60' y='186' width='200' height='30' fill='#3f5a6a' opacity='.75'/><rect x='148' y='60' width='40' height='30' fill='#e8dfc2' stroke='#3a2615' stroke-width='3'/><path d='M158 82l10-14l8 8l6-6l6 12z' fill='#7a8a6a'/><rect x='252' y='138' width='34' height='12' fill='#6a4a2a'/><path d='M262 128l3-10h8l3 10z' fill='#c0714a'/><circle cx='269' cy='112' r='8' fill='#4a8a55'/>",
+"<rect x='44' y='60' width='22' height='22' fill='#2f7d4a'/><text x='55' y='76' font-size='11' fill='#fff' text-anchor='middle' font-weight='bold'>B2</text><rect x='290' y='20' width='28' height='12' fill='#1d2327'/><circle cx='314' cy='36' r='4' fill='#c33'/><rect x='334' y='60' width='22' height='10' fill='#2f9b4a'/><path d='M60 200h40M310 205h40' stroke='#e6e6e6' stroke-width='4'/><ellipse cx='110' cy='205' rx='22' ry='6' fill='#2b2d30'/><rect x='290' y='152' width='46' height='18' rx='4' fill='#3a5a8a'/><circle cx='302' cy='172' r='6' fill='#111'/><circle cx='326' cy='172' r='6' fill='#111'/>"];
+const KP=[
+"<rect x='-20' y='-6' width='40' height='14' fill='#6b4a2a'/><path d='M-20 -6l8-10h24l8 10z' fill='#8a6238'/><path d='M26 4l14-3l-2 9l-12 2zM-44 8l12 2l-3 8z' fill='#f4f1e4'/>",
+"<path d='M-24 6l10-14l4 12zM0 8l6-16l8 14zM20 4l12-8l-2 14z' fill='#bfe3ee' stroke='#4a6a75'/><path d='M-6 -20l4 6l-6-2z' fill='#e6b800'/>",
+"<rect x='-26' y='-8' width='28' height='20' fill='#f4f1e4' transform='rotate(-8)'/><rect x='-6' y='-6' width='28' height='20' fill='#fff' stroke='#999' transform='rotate(6)'/><path d='M-2 2h18M-2 7h14' stroke='#335'/>",
+"<path d='M-30 10l50-20' stroke='#555' stroke-width='5'/><path d='M20 -10l8-4' stroke='#555' stroke-width='5'/><rect x='22' y='4' width='12' height='10' fill='#c9a227'/>",
+"<rect x='-18' y='-6' width='36' height='24' fill='#f4f1e4' stroke='#7a6a3a'/><path d='M-18 -6l18 14l18-14' fill='none' stroke='#7a6a3a'/><circle cx='0' cy='8' r='4' fill='#9b2c2c'/>",
+"<ellipse cx='0' cy='8' rx='42' ry='9' fill='#7fb6d8' opacity='.8'/><rect x='-8' y='-14' width='12' height='24' fill='#cfe9f5' stroke='#4a6a75' transform='rotate(70)'/>",
+"<path d='M-24 10h28l4-8l-10-6l-8 4h-14z' fill='#3a2c2c'/><rect x='14' y='-10' width='18' height='24' fill='#fff' stroke='#444' transform='rotate(12)'/><circle cx='23' cy='-2' r='4' fill='#bbb' transform='rotate(12)'/>"];
+const scene=(s,k)=>`<svg viewBox="0 0 400 250" class="block w-full" role="img">${SV[s]}${DT[s]}${k==null?'':`<g transform="translate(185 198)">${KP[k]}</g>`}${TAPE}</svg>`;
+
+/* Robot resim (şüpheli çizimi) üreticisi */
+const FP=['M50 22C30 22 28 50 32 68C36 86 44 94 50 94S64 86 68 68C72 50 70 22 50 22z','M50 24C26 24 22 52 28 70C34 90 44 96 50 96S66 90 72 70C78 52 74 24 50 24z','M28 30L26 66L38 92H62L74 66L72 30z'];
+const HR=['','M27 46C22 12 78 12 73 46C68 30 32 30 27 46z','M27 46C20 10 80 10 73 46L80 88H68L70 42C60 30 40 30 30 42L32 88H20z','M24 40a10 10 0 1 1 8-14a10 10 0 1 1 16-6a10 10 0 1 1 18 2a10 10 0 1 1 10 18C68 28 32 28 24 40z','M27 44C26 14 74 10 74 40C62 24 44 30 27 44z'];
+const EY=['<circle cx="38" cy="52" r="3" fill="#2d2d2d"/><circle cx="62" cy="52" r="3" fill="#2d2d2d"/>','<path d="M33 52h10M57 52h10"/>','<ellipse cx="38" cy="52" rx="5" ry="2.5"/><ellipse cx="62" cy="52" rx="5" ry="2.5"/>'];
+const NO=['M50 54v14l-5 3','M50 54v13h7','M46 70h8M50 55v15'];
+const MO=['M42 80q8 5 16 0','M42 80h16','M43 83q7-6 14 0'];
+const BD=['','M40 76q10-5 20 0','M30 68C30 102 70 102 70 68C62 88 38 88 30 68z'];
+const face=f=>`<svg viewBox="0 6 100 96" class="block w-full" style="background:#eee9d8"><g fill="none" stroke="#2d2d2d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${FP[f.a]}" fill="#f6f2e4"/>${f.b>1?`<path d="${BD[2]}" fill="#777" fill-opacity=".6"/>`:''}<path d="${HR[f.h]}" fill="#555"/><path d="M28 54q-6 2 0 10M72 54q6 2 0 10M33 45l10-2M57 43l10 2"/>${EY[f.e]}<path d="${NO[f.n]}"/>${f.b==1?`<path d="${BD[1]}"/>`:''}<path d="${MO[f.m]}"/>${f.g?'<circle cx="38" cy="52" r="8"/><circle cx="62" cy="52" r="8"/><path d="M46 52h8"/>':''}${f.c?'<path d="M22 32h56M30 32C32 8 68 8 70 32z" fill="#444"/>':''}<path d="M64 40l-8 30M69 46l-8 28" stroke-opacity=".25"/></g></svg>`;
+
+/* Rütbeler ve mikroskop ipuçları */
+const RK=[['Stajyer','Intern','見習い'],['Dedektif','Detective','探偵'],['Müfettiş','Inspector','警部'],['Başmüfettiş','Chief inspector','警視']];
+const rk=()=>[0,3,8,15].filter(x=>G.w>=x).length-1;
+const MT=[['Önce şekle bak: hücre dizilişi, lif yapısı veya polen biçimi ilk elemeyi sağlar.','Renk tek başına yetmez: boyama ve ışık farklılık yaratır, yapıyı karşılaştır.','Büyütmeyi eşitle: hücre boyutlarını oran olarak kıyasla, büyük görünüşe aldanma.'],['Start with shape: cell layout, fibre structure or pollen form narrows the field fast.','Colour alone misleads: stain and light change it, so compare structure.','Match the magnification: compare cell sizes as ratios, not by how big they look.'],['まず形を見る：細胞の並び、繊維の構造、花粉の形で絞り込める。','色だけでは判断しない：染色や光で変わるので構造を比べる。','倍率をそろえる：見た目の大きさではなく、細胞の大きさの比で比較する。']];
+const MICRO=`<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18h8"/><path d="M3 22h18"/><path d="M14 22a7 7 0 1 0 0-14h-1"/><path d="M9 14h2"/><path d="M9 12a2 2 0 0 1-2-2V6h6v4a2 2 0 0 1-2 2Z"/><path d="M12 6V3a1 1 0 0 0-1-1H9a1 1 0 0 0-1 1v3"/></svg>`;
+const scope=i=>`<div class="scope"><img src="${IMG_DIR}input_file_${i}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='grid'"><div class="ph" style="display:none">input_file_${i}</div></div>`;
+
+/* ---- Durum ---- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sh=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let G={name:'',lang:0,gold:0,mag:0,hat:0,n:0,w:0,l:0,q:[]},V='home',C=null,H={tab:0,sc:0,demo:0,cu:0,ds:Math.random()*5|0,dc:Math.random()*4|0};
+try{Object.assign(G,JSON.parse(localStorage.getItem('bd')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('bd',JSON.stringify(G))}catch(e){}};
+const t=k=>T[k][G.lang];
+
+function render(){document.documentElement.lang=['tr','en','ja'][G.lang];$('#hud').innerHTML=hud();$('#app').innerHTML=({home,case:caseV,market,result})[V]();if(V=='home'&&!H.cu){H.cu=1;countUp()}}
+function go(v){V=v;if(v=='home')H.cu=0;render();const a=$('#app');a.classList.remove('fade');void a.offsetWidth;a.classList.add('fade');scrollTo(0,0)}
+function setLang(i){const n=$('#nm');if(n)G.name=n.value;G.lang=i;save();render()}
+
+function hud(){const c=V=='case';return `<div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+<button class="flex items-center gap-2 h text-xl ${c?'cursor-default':''}" ${c?'':`onclick="go('home')"`}>${MICRO}<span>${t('brand')}</span></button>
+<div class="flex flex-wrap items-center gap-4 text-sm">
+${G.name?`<span class="h">🕵️ ${esc(G.name)} <span class="opacity-70">(${RK[rk()][G.lang]})</span></span>`:''}
+<span class="h">🪙 ${G.gold} ${t('gold')}</span>
+<span title="${t('mag')}" class="${G.mag?'':'opacity-30'}">🔍</span><span title="${t('hat')}" class="${G.hat?'':'opacity-30'}">🎩</span>
+<button class="lnk h" ${c?`disabled title="${t('lock')}"`:`onclick="go('market')"`}>${c?'🔒':'🛒'} ${t('market')}</button>
+<div class="flex border border-amber-600">${['TR','EN','日本語'].map((l,i)=>`<button class="lg h ${G.lang==i?'on':''}" onclick="setLang(${i})">${l}</button>`).join('')}</div>
+</div></div>`}
+
+function home(){const lg=G.lang,i=rk(),th=[0,3,8,15],pr=i<3?Math.round((G.w-th[i])/(th[i+1]-th[i])*100):100,tot=G.w+G.l,[x,y]=CN[H.dc];
+const a=[0,1,2,3,4].map(s=>CR[(s*3+1)%7][lg].replace('{loc}',SC[s][lg][1])).join(' 🌿 ')+' 🌿 ';
+const body=[
+`<ol class="space-y-3">${ST[lg].map((s,j)=>`<li class="flex gap-3"><span class="h text-2xl">${j+1}.</span><span><b class="h">${s[0]}.</b> ${s[1]}</span></li>`).join('')}</ol>`,
+`<ul class="space-y-4">${IT.map(it=>`<li class="flex gap-4 items-center"><span class="text-5xl">${it.e}</span><span><b class="h">${t(it.k)}</b> (${it.p} 🪙)<br>${t(it.k+'d')}</span></li>`).join('')}</ul><p class="mt-4 text-sm opacity-70">${t('lock')}</p>`,
+`<div class="flex flex-wrap gap-2 mb-4">${SC.map((s,j)=>`<button class="tab h ${H.sc==j?'on':''}" onclick="H.sc=${j};render()">${s[lg][0]}</button>`).join('')}</div><div class="scene mb-4">${scene(H.sc,H.sc)}</div><p>${AT[H.sc][lg]}</p><p class="text-sm mt-2 opacity-80"><b class="h">${t('cr')}:</b> ${CT[lg].join(', ')}</p>`,
+`<ul class="list-disc ml-5 space-y-3">${MT[lg].map(m=>`<li>${m}</li>`).join('')}</ul>`][H.tab];
+return `<div class="border-y border-amber-600/60 bg-black/30 overflow-hidden py-2 -mt-2"><div class="tk h text-amber-200">${a}${a}</div></div>
+<section class="grid lg:grid-cols-2 gap-10 items-center mt-10">
+<div><div class="h text-amber-400 mb-3">${t('bureau')}</div><h1 class="h text-5xl md:text-7xl leading-[1.05] mb-5">${t('h1')}</h1>
+<p class="text-lg leading-8 opacity-90 mb-6 max-w-xl">${t('intro')}</p>
+<div class="paper p-5 max-w-md"><label for="nm" class="h block mb-2">${t('name')}</label>
+<input id="nm" class="inp" maxlength="20" placeholder="${t('ph')}" value="${esc(G.name)}" onkeydown="event.key=='Enter'&&begin()">
+<button class="btn w-full mt-4" onclick="begin()">${t('start')}</button></div></div>
+<div><div class="scene">${scene(H.ds)}<button class="hot" style="left:${x}%;top:${y}%" onclick="demoFound()" aria-label="${t('pn')}">🌿</button></div>
+<p class="mt-3 italic text-amber-200">${H.demo?t('demof'):t('demoh')}</p></div></section>
+<section class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-14">${[[35,'st1'],[PL.length,'st2'],[5,'st3'],[3,'st4']].map(([n,k])=>`<div class="paper p-4 text-center"><div class="h text-4xl" data-n="${n}">${H.cu?n:0}</div><div class="text-sm opacity-80">${t(k)}</div></div>`).join('')}</section>
+<section class="grid lg:grid-cols-3 gap-6 mt-10">
+<div class="paper p-6 lg:col-span-2"><div class="mb-4">${['tb0','market','tb2','tb3'].map((k,j)=>`<button class="tab h ${H.tab==j?'on':''}" onclick="H.tab=${j};render()">${t(k)}</button>`).join('')}</div>${body}</div>
+<div class="paper p-6"><div class="h text-xl mb-4">${t('rec')}</div><div class="text-sm opacity-70">${t('rk')}</div><div class="h text-3xl mb-3">${RK[i][lg]}</div>
+<div class="h-3 bg-[#c9ceb4] border border-[#23261c]"><div class="h-full bg-[#2f6b3a]" style="width:${pr}%;transition:width .8s"></div></div>
+<div class="text-xs opacity-70 mt-1 mb-4">${i<3?`${t('nxt')}: ${RK[i+1][lg]}`:'★'}</div>
+<dl class="space-y-1">${[[t('sv'),G.w],[t('ls'),G.l],[t('rate'),tot?Math.round(G.w/tot*100)+'%':'–'],[t('gold'),G.gold]].map(([k,v])=>`<div class="flex justify-between border-b border-[#a9b08f]"><dt>${k}</dt><dd class="h">${v}</dd></div>`).join('')}</dl></div></section>`}
+
+function begin(){G.name=$('#nm').value.trim()||t('def');nextCase()}
+
+function nextCase(){
+if(PL.length<2)return alert(t('need'));
+if(!G.q.length)G.q=sh([...Array(35).keys()]);
+const id=G.q.pop(),n=Math.min(5,PL.length),p=Math.random()*PL.length|0;
+const ids=sh(PL.map((_,i)=>i).filter(i=>i!=p)).slice(0,n-1).concat(p),nm=sh(NM);
+const hr=sh([0,1,2,3,4]),rn=n=>Math.random()*n|0;
+C={s:id/7|0,k:id%7,p,cn:rn(4),st:0,mu:0,m:0,sh:0,res:'',d:0,
+tr:sh(PL[p].t.map((_,i)=>i)).slice(0,Math.min(PL[p].t.length,Math.max(2,Math.ceil(PL[p].t.length/2)))),
+sus:sh(ids).map((pl,i)=>({pl,nm:nm[i],ro:rn(8),f:{h:hr[i],a:rn(3),e:rn(3),n:rn(3),m:rn(3),g:Math.random()<.4,b:Math.random()<.35?1+rn(2):0,c:Math.random()<.2}}))};
+G.n++;save();go('case')}
+
+function caseV(){const lg=G.lang,p=PL[C.p],[x,y]=CN[C.cn],st=C.st;
+const story=AT[C.s][lg]+' '+CR[C.k][lg].replace('{loc}',SC[C.s][lg][1]);
+return `<section>
+<div class="flex flex-wrap items-end justify-between gap-3 mb-4"><div><div class="h text-amber-400">${t('case')} №${String(G.n).padStart(3,'0')}</div><h2 class="h text-3xl md:text-4xl">${SC[C.s][lg][0]}: ${CT[lg][C.k]}</h2></div>${G.hat?`<button class="btn" onclick="skip()">🎩 ${t('skip')}</button>`:''}</div>
+<div class="scene max-w-4xl mx-auto">${scene(C.s,C.k)}<button class="hot" style="left:${x}%;top:${y}%" onclick="found()" aria-label="${t('pn')}">${p.e}</button>
+<div class="veil ${st?'off':''}"><div class="max-w-xl p-6 text-center"><p class="text-lg md:text-xl leading-relaxed mb-5">${story}</p><button class="btn" onclick="C.st=1;this.closest('.veil').classList.add('off')">🔍 ${t('go')}</button></div></div></div>
+${st<2?`<p class="mt-4 italic text-amber-200 text-center">${t('find')}</p>`:''}
+${st>1?clue(p):''}${st>2?sus():''}</section>`}
+
+function found(){if(C.st>1)return;C.st=2;render();$('#clue').scrollIntoView({behavior:'smooth',block:'center'})}
+
+function clue(p){const lg=G.lang;return `<div id="clue" class="paper p-6 mt-10 grid sm:grid-cols-4 gap-5 items-center">
+<div class="text-center"><div class="text-7xl">${p.e}</div><div class="stamp mt-3 text-base">${t('tag')}</div></div>
+<div class="sm:col-span-3"><div class="h text-3xl">${p.n[lg]}</div><div class="h text-sm opacity-70 mt-3">${t('tr')}</div>
+<ul class="list-disc ml-5 mb-3">${C.tr.map(i=>`<li>${p.t[i][lg]}</li>`).join('')}</ul>
+<p class="text-sm opacity-80 max-w-xl">${t('tip')}</p>
+${C.st==2?`<button class="btn mt-4" onclick="C.st=3;render();$('#sus').scrollIntoView({behavior:'smooth'})">${t('sus')}</button>`:''}</div></div>`}
+
+function sus(){const lg=G.lang,a=C.sh?'':'up';C.sh=1;return `<div id="sus" class="mt-12"><h3 class="h text-2xl mb-4">${t('sl')}</h3>
+${C.m?`<div class="bg-red-900/60 border border-red-400 px-4 py-2 mb-4">${t('second')}</div>`:''}
+<div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-5">${C.sus.map((s,i)=>`<div class="paper p-3 text-center ${a}" style="animation-delay:${i*.1}s"><div class="border-2 border-[#23261c]">${face(s.f)}</div>
+<div class="h mt-2">${s.nm}</div><div class="text-sm opacity-70 mb-3">${R[lg][s.ro]}</div>${scope(PL[s.pl].i)}<div class="text-xs opacity-60 my-2">${t('smp')} ${'ABCDE'[i]}</div>
+${s.x?'<div class="stamp">✖</div>':`<button class="btn w-full" onclick="arrest(${i})">${t('arr')}</button>`}</div>`).join('')}</div></div>`}
+
+function arrest(i){const s=C.sus[i];
+if(s.pl==C.p)return end('win',10);
+s.x=1;
+if(G.mag&&!C.mu){G.mag=0;C.mu=C.m=1;save();render();return}
+end('lose',-10)}
+function end(r,d){const b=G.gold;G.gold=Math.max(0,b+d);if(r=='win')G.w++;if(r=='lose')G.l++;C.res=r;C.d=G.gold-b;save();go('result')}
+function skip(){G.hat=0;end('skp',0)}
+
+function result(){const p=PL[C.p],cu=C.sus.find(s=>s.pl==C.p),lg=G.lang,r=C.res,w=r=='win';
+return `<section class="max-w-4xl mx-auto grid md:grid-cols-5 gap-8 items-start">
+<div class="paper p-5 text-center md:col-span-2"><div class="h text-3xl border-b-2 border-[#23261c] pb-2 mb-3">${t('wanted')}</div>
+<div class="relative border-4 border-[#23261c]">${face(cu.f)}<div class="stamp ${w?'win':''} absolute" style="left:8%;top:42%;background:#e2e5d3e6">${t(w?'caught':'free')}</div></div>
+<div class="h text-xl mt-3">${cu.nm}</div><div class="text-sm opacity-70">${R[lg][cu.ro]}</div><div class="text-xs opacity-60 mt-1">${t('sk')}</div></div>
+<div class="paper p-6 md:col-span-3"><div class="stamp ${r}">${t(r)}</div>
+<p class="text-xl mt-6">${esc(G.name)}, ${t(r+'x')}</p>
+<div class="grid sm:grid-cols-3 gap-5 mt-6 items-center"><div>${scope(p.i)}</div>
+<div class="sm:col-span-2 space-y-2"><div><span class="h opacity-70">${t('pn')}:</span> ${p.e} <b>${p.n[lg]}</b></div><div class="h text-2xl">${C.d>0?'+':''}${C.d} 🪙</div></div></div>
+<div class="flex flex-wrap gap-3 mt-8"><button class="btn" onclick="nextCase()">${t('next')}</button><button class="btn alt" onclick="go('market')">🛒 ${t('market')}</button><button class="btn alt" onclick="go('home')">${t('home')}</button></div></div></section>`}
+
+function market(){return `<section class="max-w-3xl mx-auto"><h2 class="h text-3xl mb-1">🛒 ${t('market')}</h2><p class="opacity-70 mb-8">${t('lock')}</p>
+<div class="grid sm:grid-cols-2 gap-6">${IT.map(it=>`<div class="paper p-6 text-center"><div class="text-6xl mb-2">${it.e}</div><h3 class="h text-xl">${t(it.k)}</h3><p class="text-sm my-3">${t(it.k+'d')}</p><div class="h text-2xl mb-3">${it.p} 🪙</div>
+<button class="btn w-full" ${G[it.k]||G.gold<it.p?'disabled':''} onclick="buy('${it.k}')">${G[it.k]?t('own'):G.gold<it.p?t('poor'):t('buy')}</button></div>`).join('')}</div>
+<div class="flex flex-wrap gap-3 mt-10"><button class="btn" onclick="nextCase()">${t('next')}</button><button class="btn alt" onclick="go('home')">${t('home')}</button></div></section>`}
+function buy(k){const it=IT.find(i=>i.k==k);if(G[k]||G.gold<it.p)return;G.gold-=it.p;G[k]=1;save();render()}
+
+function demoFound(){H.demo=1;render()}
+function countUp(){document.querySelectorAll('[data-n]').forEach(e=>{const n=+e.dataset.n,t0=performance.now();(function f(now){const k=Math.min(1,(now-t0)/900);e.textContent=Math.round(n*k);if(k<1)requestAnimationFrame(f)})(t0)})}
+document.addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.scene');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--x',e.clientX-r.left+'px');c.style.setProperty('--y',e.clientY-r.top+'px')}});
+
+render();
+</script>
+</body>
+</html>
